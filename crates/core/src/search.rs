@@ -262,8 +262,8 @@ pub fn as_url(q: &str) -> Option<String> {
     let tld = host.rsplit('.').next()?.to_ascii_lowercase();
     // Besides these the countries that speak a language of the interface, but not `py` and `do`: those are files.
     let known = [
-        "com", "org", "net", "io", "dev", "pl", "eu", "de", "uk", "app", "ai", "gg", "tv", "me", "co", "gov", "edu", "xyz", "rs", "ar", "at", "bo", "br", "by", "ch", "cl", "cn", "cr", "cu", "cz",
-        "ec", "es", "fr", "gt", "hk", "hn", "hu", "it", "jp", "kr", "kz", "mx", "ni", "pa", "pe", "pt", "ru", "sv", "tr", "tw", "uy", "ve", "vn",
+        "com", "org", "net", "io", "dev", "pl", "eu", "de", "uk", "app", "ai", "gg", "tv", "me", "co", "gov", "edu", "xyz", "rs", "ar", "at", "au", "bd", "be", "bg", "bo", "br", "by", "ca", "ch", "cl", "cn", "cr", "cu", "cz",
+        "dk", "ec", "ee", "es", "fi", "fr", "gh", "gr", "gt", "hk", "hn", "hr", "hu", "id", "ie", "in", "it", "jp", "ke", "kr", "kz", "lt", "lu", "lv", "mx", "ng", "ni", "nl", "no", "nz", "pa", "pe", "pt", "ro", "ru", "se", "si", "sk", "sv", "th", "tr", "tw", "ua", "us", "uy", "ve", "vn", "za",
     ];
     (host.contains('.') && !host.starts_with('.') && !host.contains('@') && known.contains(&tld.as_str())).then(|| format!("https://{q}"))
 }
@@ -411,6 +411,14 @@ mod tests {
         assert_eq!(["en", "pl", "zh-tw"].map(|l| wikipedia(l, "a b")), ["en", "pl", "zh"].map(|l| format!("https://{l}.wikipedia.org/w/index.php?search=a%20b")));
         for q in ["sat.gob.mx", "mercadolibre.com.mx/ofertas", "rae.es", "allegro.cz", "www.gov.br"] {
             assert_eq!(as_url(q), Some(format!("https://{q}")));
+        }
+        for q in [
+            "amazon.nl", "svt.se", "abc.net.au", "canada.ca", "amazon.in", "www.gov.uk", "www.usa.gov", "www.gov.za", "www.gov.ie", "www.govt.nz",
+            "example.gh", "example.ke", "example.ng", "example.bd", "example.bg", "example.dk", "example.ee", "example.fi", "example.gr", "example.hr",
+            "example.id", "example.lt", "example.lv", "example.no", "example.ro", "example.si", "example.sk", "example.th", "example.ua", "example.be",
+            "example.lu", "configure.in",
+        ] {
+            assert_eq!(as_url(q), Some(format!("https://{q}")), "{q}");
         }
         for q in ["main.py", "run.sh", "README.md", "a.mxl"] {
             assert_eq!(as_url(q), None, "{q}");
