@@ -164,7 +164,9 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     let other = search::other_layout(q);
     // Typed in the other layout by mistake. What was typed right comes first.
     let mistaken = |name: &str| other.as_deref().filter(|o| o.is_ascii() || !name.is_ascii()).and_then(|o| search::score_exact(o, name)).map(|s| s - 90);
-    let score = |name: &str| search::score(q, name).max(mistaken(name));
+    // People often type the system name before a setting or tool: "windows recovery" is "recovery".
+    let bare = q.strip_prefix("windows ").map(str::trim).filter(|b| !b.is_empty());
+    let score = |name: &str| search::score(q, name).max(bare.and_then(|b| search::score(b, name))).max(mistaken(name));
     let habits = st.habits.lifts(q);
     let habit = |what: &str| habits.get(what).copied().unwrap_or(0);
     for a in &st.apps {
@@ -206,9 +208,14 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     }
     for (name, also, url, glyph) in PAGES {
         // Exactly, and more than letters here and there: there are many of them.
-        let called = [*also, tr(also)].into_iter().flat_map(|w| w.split(", ")).filter_map(|w| search::score_exact(q, w)).max().filter(|s| *s > 230 * words.len() as i32);
+        let called = [*also, tr(also)]
+            .into_iter()
+            .flat_map(|w| w.split(", "))
+            .filter_map(|w| search::score_exact(q, w).max(bare.and_then(|b| search::score_exact(b, w))))
+            .max()
+            .filter(|s| *s > 230 * words.len() as i32);
         let tool = !url.contains(':');
-        let file = tool.then(|| search::program_score(q, url)).flatten();
+        let file = tool.then(|| search::program_score(q, url).max(bare.and_then(|b| search::program_score(b, url)))).flatten();
         let Some(s) = score(tr(name)).max(score(name)).max(called.map(|s| s - 25)).max(file) else { continue };
         // Windows has some of its tools among its apps.
         if tool && st.apps.iter().any(|a| a.target.rsplit('\\').next().is_some_and(|f| f.eq_ignore_ascii_case(url))) {
@@ -219,7 +226,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     }
     for w in &st.wins {
         if q.chars().count() >= 3 {
-            if let Some(s) = search::score_exact(q, &w.title).max(mistaken(&w.title)).filter(|s| *s > 100) {
+            if let Some(s) = search::score_exact(q, &w.title).max(bare.and_then(|b| search::score_exact(b, &w.title))).max(mistaken(&w.title)).filter(|s| *s > 100) {
                 let id = st.owner.get(&w.hwnd).cloned().unwrap_or_default();
                 v.push(hit(&w.title, &st.app_name(&id), IconRef::App(id), tr("Open window"), Act::Window(w.hwnd), s - 70));
             }
@@ -345,6 +352,17 @@ mod tests {
         }
         assert!(!results(&st, "rkm").iter().any(|h| h.title == "Colours"), "letters here and there are not enough");
     }
+    #[test]
+    fn a_search_may_start_with_windows() {
+        let st = state();
+        let first = |q: &str| results(&st, q)[0].title.clone();
+        assert_eq!(first("windows recovery"), "Recovery");
+        assert_eq!(first("windows restore point"), "Create a restore point");
+        assert_eq!(first("windows bluetooth"), "Bluetooth and devices");
+        assert_eq!(first("windows sound"), "Sound");
+        assert_eq!(first("windows update"), "Windows Update");
+    }
+
     #[test]
     fn a_program_is_found_by_its_file() {
         let mut st = state();
