@@ -135,8 +135,10 @@ fn gpu(st: &State) -> (Option<&Gpu>, GpuShows) {
     let g = st.stats.gpus.first();
     (g, if g.is_some_and(|g| g.celsius.is_none()) && st.cfg.bar.gpu == GpuShows::Temperature { GpuShows::Load } else { st.cfg.bar.gpu })
 }
-pub fn celsius(v: f32) -> String {
-    format!("{v:.0} °C")
+/// A temperature of the hardware, in the units chosen for the weather.
+pub fn temperature(st: &State, v: f32) -> String {
+    let (v, unit) = if st.cfg.weather.units == smooth_core::config::Units::Fahrenheit { (v * 1.8 + 32.0, "°F") } else { (v, "°C") };
+    format!("{} {unit}", v.round() as i32)
 }
 /// The downloaded file the pill tells about, in the list of what was copied.
 pub fn offered(st: &State) -> Option<u64> {
@@ -154,7 +156,7 @@ fn detail(st: &State, i: Island, monitor: isize) -> String {
             (None, _) => String::new(),
             (Some(g), GpuShows::Load) => percent(g.load),
             (Some(g), GpuShows::Memory) => format!("{}, {}", percent(part(g.used, g.total)), bytes(g.used)),
-            (Some(g), GpuShows::Temperature) => g.celsius.map(celsius).unwrap_or_default(),
+            (Some(g), GpuShows::Temperature) => g.celsius.map(|t| temperature(st, t)).unwrap_or_default(),
         },
         Island::Disk => disk(st).map_or(String::new(), |d| {
             let which = if d.letter == ALL { String::new() } else { format!("{}: ", d.letter) };
@@ -656,7 +658,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.add(17.0, |ui, r| sign(ui, CARD, r, 15.0, c.dim));
                     f.gap(7.0);
                 }
-                f.sized(&celsius(*t), &celsius(88.0), 13.0, 600, c.text);
+                f.sized(&temperature(st, *t), &temperature(st, 88.0), 13.0, 600, c.text);
             }
             (g, _) => busy(f, form, CARD, g.map(|g| g.load), &st.gpu),
         },
@@ -1399,6 +1401,17 @@ mod tests {
             assert!(w[0] == w[1] && w[1] == w[2], "{w:?}");
         }
         assert_eq!((desk_name(&st, 0), desk_name(&st, 1)), ("Desktop 1".into(), "2 · Work".into()));
+    }
+
+    #[test]
+    fn graphics_temperature_follows_the_chosen_units() {
+        use super::*;
+        let mut st = State::new(Default::default(), plain());
+        st.cfg.weather.units = smooth_core::config::Units::Celsius;
+        assert_eq!(temperature(&st, 52.0), "52 °C");
+        st.cfg.weather.units = smooth_core::config::Units::Fahrenheit;
+        assert_eq!(temperature(&st, 52.0), "126 °F");
+        assert_eq!(temperature(&st, 0.0), "32 °F");
     }
 
     #[test]

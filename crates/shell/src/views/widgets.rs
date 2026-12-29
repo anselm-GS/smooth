@@ -100,7 +100,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
             };
             lately(ui, &mut a, g.load, &st.gpu);
             let r = a.cut_top(CARD);
-            card(ui, rect(r.x, r.y - 4.0, r.w, r.h - 4.0), g);
+            card(ui, rect(r.x, r.y - 4.0, r.w, r.h - 4.0), st, g);
             for g in others {
                 let mut r = a.cut_top(LINE);
                 ui.right(&percent(g.load), r.cut_right(48.0).offset(-14.0, 0.0), 12.0, 600, c.dim);
@@ -195,13 +195,15 @@ fn more_apps(ui: &mut Ui) {
 
 /// The place of the graphics card that is shown.
 const CARD: f32 = 84.0;
-fn card(ui: &mut Ui, r: Rect, g: &Gpu) {
+fn card(ui: &mut Ui, r: Rect, st: &State, g: &Gpu) {
     let c = ui.c;
     ui.card(r);
     let mut q = r.inset(14.0, 10.0);
     let mut t = q.cut_top(20.0);
     if let Some(v) = g.celsius {
-        ui.right(&celsius(v), t.cut_right(52.0), 13.0, 600, c.text);
+        let text = temperature(st, v);
+        let w = (ui.p.measure(&text, 13.0, 600) + 4.0).max(52.0);
+        ui.right(&text, t.cut_right(w), 13.0, 600, c.text);
     }
     ui.text(&g.name, t, 13.0, 600, c.text);
     t = q.cut_top(20.0);
