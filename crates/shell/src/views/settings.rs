@@ -787,7 +787,7 @@ fn feeds(l: &mut List) {
             })),
         );
     }
-    l.field(tr("Add a calendar"), tr("Private .ics address from Google, Outlook or Apple"), Field::Calendar, "https://…");
+    l.field(tr("Add a calendar"), tr("Private .ics address from Google, Outlook or Apple"), Field::Calendar, "https://… or C:\\…ics");
     l.section(tr("Accounts"));
     l.field("GitHub", tr("Shows public contributions of this user"), Field::Github, tr("User name"));
 }
