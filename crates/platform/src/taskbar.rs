@@ -202,9 +202,13 @@ fn is_clear(h: HWND) -> bool {
 /// Every taskbar that can be seen goes: at once, and see-through as soon as Explorer has answered. One that cannot be made so stays hidden.
 fn clear_all() {
     for h in explorer_bars() {
+        let fresh = unsafe { GetPropW(h, CLEAR).is_invalid() };
         cover_one(h);
         clear(h);
-        if is_clear(h) && !unsafe { IsWindowVisible(h) }.as_bool() {
+        // Only one that has just been made clear is shown again. Showing one already clear that Explorer has hidden
+        // again fights auto-hide: every show changes the work area for other app bars, which then claim their edge
+        // again, and the same starts over.
+        if fresh && is_clear(h) {
             let _ = unsafe { ShowWindowAsync(h, SW_SHOWNA) };
         }
     }
