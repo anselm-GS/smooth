@@ -280,10 +280,14 @@ fn built_in_names() -> Option<Vec<String>> {
 }
 /// The monitor that is the laptop's own panel. It need not be the main one: with a big screen on the desk it seldom is.
 fn own_panel(all: &[crate::util::Monitor], names: Option<&[String]>) -> Option<isize> {
-    match names {
+    let found = match names {
         Some(n) => all.iter().find(|m| n.contains(&m.name)).map(|m| m.id),
         None => all.iter().find(|m| m.primary || all.len() == 1).map(|m| m.id),
-    }
+    };
+    // A MUX laptop in dGPU-only mode can report its internal panel as an external DisplayPort target, leaving no
+    // built-in path. With only one screen there is no doubt that it is the panel; on a desktop `\\.\LCD` fails
+    // harmlessly and the other paths are tried.
+    found.or_else(|| (all.len() == 1).then(|| all[0].id))
 }
 
 /// Windows counts the brightness of ordinary content on an HDR screen in thousandths of 80 nits.
@@ -455,6 +459,8 @@ mod tests {
         assert_eq!(own_panel(&desk, Some(&[])), None, "lid shut, or a desktop computer");
         assert_eq!(own_panel(&desk, None), Some(1));
         assert_eq!(own_panel(&desk[1..], None), Some(2));
+        let only = [screen(1, "D1", true)];
+        assert_eq!(own_panel(&only, Some(&[])), Some(1), "MUX laptops can report the panel as an external target");
     }
     #[test]
     fn brightness_of_an_hdr_screen_is_that_of_the_windows_slider() {
