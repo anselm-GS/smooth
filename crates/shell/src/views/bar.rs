@@ -1202,6 +1202,12 @@ const LYRIC: f32 = 300.0;
 pub fn singing(st: &State) -> bool {
     st.lyrics.as_ref().is_some_and(|l| !l.is_empty()) && st.music().is_some_and(|t| t.playing)
 }
+/// Whether the pill keeps room for the words: while they play, and while they are still being fetched. A song without
+/// lyrics goes back to its title.
+pub fn lyric_room(st: &State) -> bool {
+    let waiting = st.cfg.pill.lyrics && st.music().is_some_and(|t| t.playing && t.duration > 0.0) && st.lyrics.is_none();
+    singing(st) || waiting
+}
 fn sung(ui: &mut Ui, st: &State, t: &smooth_platform::media::Track, r: Rect) {
     let line = st.line().and_then(|i| Some(st.lyrics.as_ref()?.get(i)?.text.as_str())).filter(|l| !l.is_empty());
     let song = [t.title.as_str(), t.artist.as_str()];
@@ -1302,7 +1308,7 @@ fn says(f: &mut Flow, st: &State, ctx: Ctx, what: Pill, wide: f32) {
             let w = f.sh.measure(&t.title, 13.0, 600, None).0.max(f.sh.measure(&t.artist, 11.5, 400, None).0).ceil() + 2.0;
             let shown = w.clamp(60.0, 210.0);
             let Some(keys) = st.keys.filter(|k| k.monitor == ctx.monitor && st.cfg.pill.keys) else {
-                if singing(st) {
+                if lyric_room(st) {
                     f.add(LYRIC.min(ctx.w * 0.16), |ui, r| sung(ui, st, t, r));
                 } else {
                     f.add(shown, |ui, r| song(ui, st, t, r));
@@ -1706,6 +1712,37 @@ mod tests {
         assert!(matches!(whole(&st, Island::ShowDesktop, 0), Some((_, Act::ShowDesktop))));
     }
 
+    #[test]
+    fn the_music_pill_keeps_the_lyric_width_while_the_words_are_fetched() {
+        use super::*;
+        use smooth_core::lyrics::Line;
+        use smooth_platform::media::Track;
+        let mut st = State::new(Default::default(), plain());
+        st.cfg.pill.lyrics = true;
+        st.track = Some(Track {
+            app: "player".into(),
+            title: "Song".into(),
+            artist: "Artist".into(),
+            cover: None,
+            playing: true,
+            position: 0.0,
+            duration: 180.0,
+            at: std::time::Instant::now(),
+            can_next: true,
+            can_prev: true,
+            can_seek: true,
+            source: None,
+            sources: 1,
+        });
+        assert!(!singing(&st) && lyric_room(&st), "waiting for the lyrics keeps the lyric width");
+        st.lyrics = Some(vec![Line { at: 1.0, text: "la".into() }].into());
+        assert!(singing(&st) && lyric_room(&st));
+        st.lyrics = Some(Vec::new().into());
+        assert!(!singing(&st) && !lyric_room(&st), "a song without lyrics goes back to its title");
+        st.lyrics = None;
+        st.track.as_mut().unwrap().playing = false;
+        assert!(!singing(&st) && !lyric_room(&st), "a paused song goes back to its title");
+    }
     #[test]
     fn the_pill_keeps_its_width_while_the_volume_is_turned() {
         use super::*;

@@ -202,11 +202,18 @@ fn within(ctx: Ctx, r: Rect) -> Rect {
     rect(near(r.x, ctx.w - r.w), near(r.y, ctx.h - r.h), r.w, r.h)
 }
 pub fn popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32)) -> Rect {
+    popover_at(st, ctx, from.center_point(), size)
+}
+/// A floating panel centred on the screen along the bar.
+pub fn popover_middle(st: &State, ctx: Ctx, size: (f32, f32)) -> Rect {
+    popover_at(st, ctx, (ctx.w / 2.0, ctx.h / 2.0), size)
+}
+fn popover_at(st: &State, ctx: Ctx, from: (f32, f32), size: (f32, f32)) -> Rect {
     let (edge, inset) = (st.cfg.bar.edge, inset(st, ctx.monitor));
     let ((width, height), (len, deep)) = (edge.turn((ctx.w, ctx.h)), edge.turn(size));
     let len = len.min((width - 2.0 * MARGIN).max(1.0));
     let deep = deep.min((height - inset - MARGIN).max(1.0));
-    let at = (edge.turn(from.center_point()).0 - len / 2.0).clamp(MARGIN, (width - len - MARGIN).max(MARGIN));
+    let at = (edge.turn(from).0 - len / 2.0).clamp(MARGIN, (width - len - MARGIN).max(MARGIN));
     edge.place((ctx.w, ctx.h), Seat { at, len, off: inset, deep })
 }
 
